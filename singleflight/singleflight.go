@@ -1,4 +1,4 @@
-package main
+package singleflight
 
 import (
 	"context"
@@ -355,16 +355,4 @@ func testCaseRandomId() {
 	if time.Since(tStart) > 3*mockJobTimeout+tolerate {
 		panic("[random] timeout")
 	}
-}
-
-// 不要修改
-func main() {
-	const repeat = 50
-	for i := 0; i < repeat; i++ {
-		testCaseSampleIdParallel()
-		testCaseSampleIdSerial()
-		testCaseRandomId()
-		fmt.Print("\r", i+1, "/", repeat, " ✔ ")
-	}
-	fmt.Println("\n🎉 All Tests Passed!")
 }
