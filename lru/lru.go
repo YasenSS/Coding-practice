@@ -1,3 +1,4 @@
+
 package lru
 
 import (
@@ -6,72 +7,85 @@ import (
 
 type Node struct {
 	key, value int
-	prev, next *Node
-	updateTime time.Time
+	next, prev *Node
+	updatetime time.Time
 }
 
-type LRUCache struct {
-	size, capacity int
-	head, tail     *Node
+type LruCache struct {
+	capacity, size int
 	mp             map[int]*Node
+	head, tail     *Node
+	ttl            time.Duration
 }
 
-func Constructor(capacity int) *LRUCache {
-	lru := &LRUCache{
+func NewLruCache(capacity int, ttlSeconds int) *LruCache {
+	lru := LruCache{
+		mp:       make(map[int]*Node),
 		capacity: capacity,
 		size:     0,
+		ttl:      time.Duration(ttlSeconds) * time.Second,
 		head:     &Node{},
 		tail:     &Node{},
-		mp:       make(map[int]*Node),
 	}
 	lru.head.next = lru.tail
 	lru.tail.prev = lru.head
-	return lru
+	return &lru
 }
 
-func (this *LRUCache) Get(key int) int {
+func (this *LruCache) Get(key int) int {
 	if node, ok := this.mp[key]; ok {
+		//过期删除
+		if time.Since(node.updatetime) >= this.ttl {
+			this.breakNode(node)
+			delete(this.mp, node.key)
+			this.size--
+			return -1
+		}
+		node.updatetime = time.Now()
 		this.breakNode(node)
-		this.moveTohead(node)
+		this.moveToHead(node)
 		return node.value
 	}
 	return -1
 }
-func (this *LRUCache) Put(key int, value int) {
+func (this *LruCache) Put(key, value int) {
 	if node, ok := this.mp[key]; ok {
-		this.breakNode(node)
-		this.moveTohead(node)
 		node.value = value
-		return
+		node.updatetime = time.Now()
+
+		this.breakNode(node)
+		this.moveToHead(node)
 	} else {
 		node := &Node{
-			key:   key,
-			value: value,
+			key:        key,
+			value:      value,
+			updatetime: time.Now(),
 		}
+		this.moveToHead(node)
 		this.mp[key] = node
-		this.moveTohead(node)
 		this.size++
-	}
-	if this.size > this.capacity {
-		this.delTailNode()
+		if this.size > this.capacity {
+			this.delTailNode()
+		}
 	}
 }
 
-func (this *LRUCache) breakNode(node *Node) {
-	node.prev.next = node.next
-	node.next.prev = node.prev
-}
-func (this *LRUCache) delTailNode() {
-	if this.size > this.capacity {
-		taiNode := this.tail.prev
-		this.breakNode(taiNode)
-		delete(this.mp, taiNode.key)
-		this.size--
-	}
-}
-func (this *LRUCache) moveTohead(node *Node) {
-	this.head.next.prev = node
+func (this *LruCache) moveToHead(node *Node) {
 	node.next = this.head.next
+	this.head.next.prev = node
+
 	node.prev = this.head
 	this.head.next = node
+}
+func (this *LruCache) delTailNode() {
+	tailNode := this.tail.prev
+	tailNode.prev.next = this.tail
+	this.tail.prev = tailNode.prev
+	this.size--
+	delete(this.mp, tailNode.key)
+}
+
+func (this *LruCache) breakNode(node *Node) {
+	node.prev.next = node.next
+	node.next.prev = node.prev
 }
